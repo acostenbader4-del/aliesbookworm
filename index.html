@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bookworm — Reading Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/docx/8.5.0/docx.umd.min.js"></script>
+<style>
+  :root {
+    --cream: #fdf6ec; --warm: #f5e6d0; --brown: #5c3d2e; --rust: #c4622d;
+    --gold: #e8a838; --sage: #7a9e7e; --blush: #e8b4a0; --ink: #2d1b0e;
+    --shadow: rgba(92,61,46,0.15);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Nunito', sans-serif;
+    background-color: var(--cream);
+    background-image: radial-gradient(ellipse at 20% 10%, #ffe8cc44 0%, transparent 60%),
+                      radial-gradient(ellipse at 80% 90%, #c4e8c433 0%, transparent 60%);
+    min-height: 100vh; color: var(--ink);
+  }
+  header { text-align: center; padding: 2.5rem 1rem 1rem; }
+  header h1 { font-family: 'Lora', serif; font-size: clamp(2rem,5vw,3rem); font-weight: 700; color: var(--brown); }
+  header p { color: var(--rust); font-size: 1rem; margin-top: .25rem; font-style: italic; font-family: 'Lora', serif; }
+
+  .container { max-width: 680px; margin: 0 auto; padding: 1rem 1.5rem 3rem; display: flex; flex-direction: column; gap: 1.5rem; }
+
+  .card { background: white; border-radius: 20px; padding: 1.75rem; box-shadow: 0 4px 24px var(--shadow), 0 1px 4px var(--shadow); border: 1.5px solid #f0dcc8; }
+  .card-title { font-family: 'Lora', serif; font-size: 1.1rem; font-weight: 600; color: var(--brown); margin-bottom: 1rem; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+
+  .book-input { width: 100%; font-family: 'Lora', serif; font-size: 1.1rem; border: none; border-bottom: 2px solid #e0c9b0; background: transparent; color: var(--brown); padding: .3rem 0; outline: none; transition: border-color .2s; }
+  .book-input:focus { border-bottom-color: var(--rust); }
+  .book-input::placeholder { color: #c0a080; font-style: italic; }
+
+  .timer-display { text-align: center; padding: 1rem 0; }
+  .time-big { font-family: 'Lora', serif; font-size: clamp(3.5rem,10vw,5.5rem); font-weight: 700; color: var(--brown); letter-spacing: 2px; line-height: 1; }
+  .time-label { font-size: .85rem; color: var(--rust); margin-top: .4rem; font-style: italic; }
+
+  .timer-controls { display: flex; gap: .75rem; justify-content: center; margin-top: 1.25rem; flex-wrap: wrap; }
+
+  .btn { padding: .65rem 1.5rem; border-radius: 50px; border: none; font-family: 'Nunito', sans-serif; font-weight: 700; font-size: .95rem; cursor: pointer; transition: all .18s ease; }
+  .btn:active { transform: scale(.96); }
+  .btn-primary { background: var(--rust); color: white; box-shadow: 0 3px 12px rgba(196,98,45,.35); }
+  .btn-primary:hover { background: #a84e22; }
+  .btn-secondary { background: var(--warm); color: var(--brown); border: 1.5px solid #e0c9b0; }
+  .btn-secondary:hover { background: #eedfc7; }
+  .btn-accent { background: var(--sage); color: white; box-shadow: 0 3px 12px rgba(122,158,126,.35); }
+  .btn-accent:hover { background: #629867; }
+  .btn-export { background: var(--brown); color: white; box-shadow: 0 3px 12px rgba(92,61,46,.3); }
+  .btn-export:hover { background: #3d2518; }
+  .btn-danger { background: #fff0f0; color: #c0392b; border: 1.5px solid #ffd0d0; }
+  .btn-danger:hover { background: #ffe0e0; }
+
+  .progress-section { margin-top: 1rem; }
+  .progress-label { font-size: .8rem; color: var(--rust); font-weight: 700; margin-bottom: .4rem; display: flex; justify-content: space-between; }
+  .progress-bar { height: 10px; background: var(--warm); border-radius: 50px; overflow: hidden; border: 1.5px solid #e0c9b0; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--gold), var(--rust)); border-radius: 50px; transition: width .6s ease; }
+  .next-hint { font-size: .78rem; color: #9a7a60; text-align: right; margin-top: .3rem; }
+
+  .sticker-shelf { display: flex; flex-wrap: wrap; gap: .6rem; min-height: 56px; align-items: center; }
+  .sticker { font-size: 2rem; animation: popIn .4s cubic-bezier(.175,.885,.32,1.275); filter: drop-shadow(0 2px 4px rgba(0,0,0,.12)); cursor: default; transition: transform .15s ease; }
+  .sticker:hover { transform: scale(1.25) rotate(8deg); }
+  .sticker.no-anim { animation: none; }
+  @keyframes popIn { from { transform: scale(0) rotate(-20deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+  .sticker-meta { font-size: .82rem; color: #9a7a60; font-style: italic; margin-top: .3rem; }
+
+  .chapter-list { display: flex; flex-direction: column; gap: .75rem; max-height: 320px; overflow-y: auto; padding-right: 4px; }
+  .chapter-list::-webkit-scrollbar { width: 5px; }
+  .chapter-list::-webkit-scrollbar-track { background: var(--warm); border-radius: 10px; }
+  .chapter-list::-webkit-scrollbar-thumb { background: var(--blush); border-radius: 10px; }
+  .chapter-entry { background: var(--cream); border-radius: 12px; padding: 1rem; border-left: 4px solid var(--gold); position: relative; }
+  .chapter-entry-title { font-family: 'Lora', serif; font-weight: 600; font-size: .9rem; color: var(--brown); }
+  .chapter-entry-text { font-size: .85rem; color: #5a4030; margin-top: .3rem; line-height: 1.5; }
+  .chapter-entry-meta { font-size: .72rem; color: #b08060; margin-top: .4rem; }
+  .chapter-del { position: absolute; top: .6rem; right: .75rem; background: none; border: none; cursor: pointer; color: #d0a080; font-size: 1rem; transition: color .15s; }
+  .chapter-del:hover { color: #c0392b; }
+
+  .summary-form { display: flex; flex-direction: column; gap: .75rem; }
+  .summary-form input, .summary-form textarea {
+    font-family: 'Nunito', sans-serif; font-size: .9rem; border: 1.5px solid #e0c9b0; border-radius: 12px;
+    padding: .7rem 1rem; background: var(--cream); color: var(--ink); outline: none; transition: border-color .2s; resize: vertical;
+  }
+  .summary-form input:focus, .summary-form textarea:focus { border-color: var(--rust); }
+  .summary-form textarea { min-height: 90px; }
+
+  .stats-row { display: grid; grid-template-columns: repeat(3,1fr); gap: .75rem; text-align: center; }
+  .stat-box { background: white; border-radius: 14px; padding: 1rem .5rem; border: 1.5px solid #f0dcc8; box-shadow: 0 2px 8px var(--shadow); }
+  .stat-num { font-family: 'Lora', serif; font-size: 1.6rem; font-weight: 700; color: var(--rust); }
+  .stat-lbl { font-size: .72rem; color: #9a7a60; margin-top: .2rem; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+
+  .action-row { display: flex; gap: .75rem; flex-wrap: wrap; }
+  .hint-text { font-size: .78rem; color: #9a7a60; margin-top: .75rem; }
+
+  .empty-hint { color: #c0a080; font-style: italic; font-size: .88rem; padding: .5rem 0; }
+
+  .running-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--sage); margin-left: 6px; animation: pulse 1.2s ease-in-out infinite; vertical-align: middle; }
+  @keyframes pulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.4; transform:scale(.7); } }
+
+  .save-badge { font-size: .72rem; color: var(--sage); font-weight: 700; margin-left: auto; transition: color .3s; }
+
+  #toast { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(100px); background: var(--brown); color: white; padding: .75rem 1.5rem; border-radius: 50px; font-size: .9rem; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,.2); transition: transform .35s cubic-bezier(.175,.885,.32,1.275); z-index: 999; pointer-events: none; white-space: nowrap; }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📖 Bookworm</h1>
+  <p>Read more, earn stickers, remember what matters.</p>
+</header>
+
+<div class="container">
+
+  <!-- BOOK -->
+  <div class="card">
+    <div class="card-title">📚 Current Book <span class="save-badge" id="save-badge">● Saved</span></div>
+    <input class="book-input" id="book-title" placeholder="What are you reading? (e.g. The Name of the Wind)">
+  </div>
+
+  <!-- STATS -->
+  <div class="stats-row">
+    <div class="stat-box"><div class="stat-num" id="stat-mins">0</div><div class="stat-lbl">Mins Read</div></div>
+    <div class="stat-box"><div class="stat-num" id="stat-stickers">0</div><div class="stat-lbl">Stickers</div></div>
+    <div class="stat-box"><div class="stat-num" id="stat-chapters">0</div><div class="stat-lbl">Chapters</div></div>
+  </div>
+
+  <!-- TIMER -->
+  <div class="card">
+    <div class="card-title">⏱ Reading Timer <span id="running-dot" class="running-dot hidden"></span></div>
+    <div class="timer-display">
+      <div class="time-big" id="timer-display">00:00:00</div>
+      <div class="time-label" id="timer-status">Start the timer when you begin reading</div>
+    </div>
+    <div class="timer-controls">
+      <button class="btn btn-primary" id="btn-start" onclick="startTimer()">▶ Start</button>
+      <button class="btn btn-secondary hidden" id="btn-pause" onclick="pauseTimer()">⏸ Pause</button>
+      <button class="btn btn-secondary hidden" id="btn-resume" onclick="resumeTimer()">▶ Resume</button>
+      <button class="btn btn-secondary hidden" id="btn-stop" onclick="stopTimer()">⏹ Stop</button>
+    </div>
+    <div class="progress-section">
+      <div class="progress-label"><span>Next sticker progress</span><span id="progress-pct">0%</span></div>
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+      <div class="next-hint" id="next-hint">Every 5 minutes earns a sticker 🌟</div>
+    </div>
+  </div>
+
+  <!-- STICKERS -->
+  <div class="card">
+    <div class="card-title">✨ Your Sticker Collection</div>
+    <div class="sticker-shelf" id="sticker-shelf"><span class="empty-hint">No stickers yet — start reading!</span></div>
+    <div class="sticker-meta" id="sticker-meta"></div>
+  </div>
+
+  <!-- CHAPTER LOG -->
+  <div class="card">
+    <div class="card-title">📝 Chapter Log</div>
+    <div class="summary-form">
+      <input type="text" id="chapter-title" placeholder="Chapter name or number (e.g. Chapter 3 or The Storm)">
+      <textarea id="chapter-summary" placeholder="Write your summary — what happened? What stood out?"></textarea>
+      <button class="btn btn-accent" onclick="saveChapter()">✓ Save Chapter Summary</button>
+    </div>
+    <div style="margin-top:1.25rem;">
+      <div class="chapter-list" id="chapter-list"><span class="empty-hint">Your chapter summaries will appear here.</span></div>
+    </div>
+  </div>
+
+  <!-- ACTIONS -->
+  <div class="card">
+    <div class="card-title">⬇ Export & Data</div>
+    <div class="action-row">
+      <button class="btn btn-export" onclick="exportDocx()">📄 Export to Word (.docx)</button>
+      <button class="btn btn-danger" onclick="confirmReset()">🗑 Reset All</button>
+    </div>
+    <p class="hint-text">Data is automatically saved in your browser. Export to Word to keep a permanent copy of your reading journal.</p>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── STATE ─────────────────────────────────────────────────────────────────────
+const KEY = 'bookworm_v3';
+const STICKER_SECS = 5 * 60;
+const EMOJIS = ['🌟','📚','🦋','🌸','🍵','🌙','✨','🦊','🌿','🎯','🪄','🏆','🐝','🌈','💫','🎀','🌺','🦚','📖','🍀'];
+
+let S = { bookTitle:'', totalSecs:0, stickers:[], chapters:[], earned:0 };
+let sessionSecs = 0, timer = null;
+
+// ── PERSISTENCE ───────────────────────────────────────────────────────────────
+function load() {
+  try { const d = localStorage.getItem(KEY); if (d) S = {...S, ...JSON.parse(d)}; } catch(e) {}
+}
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(S));
+    const b = document.getElementById('save-badge');
+    b.textContent = '● Saving…'; b.style.color = 'var(--rust)';
+    setTimeout(() => { b.textContent = '● Saved'; b.style.color = 'var(--sage)'; }, 600);
+  } catch(e) {}
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function renderAll() {
+  document.getElementById('book-title').value = S.bookTitle;
+  renderStickers(false);
+  renderChapters();
+  updateStats();
+  updateProgress();
+}
+
+function renderStickers(animate) {
+  const shelf = document.getElementById('sticker-shelf');
+  shelf.innerHTML = '';
+  if (!S.stickers.length) { shelf.innerHTML = '<span class="empty-hint">No stickers yet — start reading!</span>'; }
+  else {
+    S.stickers.forEach(e => {
+      const s = document.createElement('span');
+      s.className = 'sticker' + (animate ? '' : ' no-anim');
+      s.textContent = e; shelf.appendChild(s);
+    });
+  }
+  document.getElementById('sticker-meta').textContent = S.stickers.length
+    ? `${S.stickers.length} sticker${S.stickers.length!==1?'s':''} collected! Keep reading 📖` : '';
+  updateStats();
+}
+
+function renderChapters() {
+  const list = document.getElementById('chapter-list');
+  list.innerHTML = '';
+  if (!S.chapters.length) { list.innerHTML = '<span class="empty-hint">Your chapter summaries will appear here.</span>'; return; }
+  S.chapters.slice().reverse().forEach((ch, ri) => {
+    const idx = S.chapters.length - 1 - ri;
+    const div = document.createElement('div');
+    div.className = 'chapter-entry';
+    div.innerHTML = `
+      <button class="chapter-del" onclick="delChapter(${idx})">✕</button>
+      <div class="chapter-entry-title">${esc(ch.title)}</div>
+      <div class="chapter-entry-text">${esc(ch.summary)}</div>
+      <div class="chapter-entry-meta">${ch.date ? ch.date+' · ' : ''}${ch.minsRead} mins into reading</div>`;
+    list.appendChild(div);
+  });
+}
+
+function updateStats() {
+  document.getElementById('stat-mins').textContent = Math.floor(S.totalSecs/60);
+  document.getElementById('stat-stickers').textContent = S.stickers.length;
+  document.getElementById('stat-chapters').textContent = S.chapters.length;
+}
+
+// ── TIMER ─────────────────────────────────────────────────────────────────────
+function fmt(s) {
+  return [Math.floor(s/3600), Math.floor((s%3600)/60), s%60].map(n=>String(n).padStart(2,'0')).join(':');
+}
+
+function tick() {
+  sessionSecs++; S.totalSecs++;
+  document.getElementById('timer-display').textContent = fmt(sessionSecs);
+  updateProgress(); checkStickers(); updateStats();
+  if (S.totalSecs % 30 === 0) save();
+}
+
+function updateProgress() {
+  const into = S.totalSecs % STICKER_SECS;
+  const pct = Math.round(into / STICKER_SECS * 100);
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-pct').textContent = pct + '%';
+  const left = STICKER_SECS - into;
+  document.getElementById('next-hint').textContent =
+    Math.floor(left/60) > 0 ? `${Math.floor(left/60)}m ${left%60}s until next sticker 🌟` : `${left}s until next sticker 🌟`;
+}
+
+function checkStickers() {
+  const exp = Math.floor(S.totalSecs / STICKER_SECS);
+  if (exp > S.earned) {
+    for (let i = S.earned; i < exp; i++) {
+      const e = EMOJIS[S.stickers.length % EMOJIS.length];
+      S.stickers.push(e);
+      addOneSticker(e, true);
+      toast(`🎉 New sticker earned: ${e}`);
+    }
+    S.earned = exp; save();
+  }
+}
+
+function addOneSticker(emoji, animate) {
+  const shelf = document.getElementById('sticker-shelf');
+  const hint = shelf.querySelector('.empty-hint'); if (hint) hint.remove();
+  const s = document.createElement('span');
+  s.className = 'sticker' + (animate ? '' : ' no-anim');
+  s.textContent = emoji; shelf.appendChild(s);
+  document.getElementById('sticker-meta').textContent =
+    `${S.stickers.length} sticker${S.stickers.length!==1?'s':''} collected! Keep reading 📖`;
+  updateStats();
+}
+
+function startTimer() {
+  sessionSecs = 0; timer = setInterval(tick, 1000);
+  show('btn-start',false); show('btn-pause',true); show('btn-stop',true); show('running-dot',true);
+  document.getElementById('timer-status').textContent = 'Reading in progress…';
+  toast('📖 Happy reading!');
+}
+function pauseTimer() {
+  clearInterval(timer);
+  show('btn-pause',false); show('btn-resume',true); show('running-dot',false);
+  document.getElementById('timer-status').textContent = 'Paused — take a breather!';
+  save();
+}
+function resumeTimer() {
+  timer = setInterval(tick, 1000);
+  show('btn-resume',false); show('btn-pause',true); show('running-dot',true);
+  document.getElementById('timer-status').textContent = 'Reading in progress…';
+}
+function stopTimer() {
+  clearInterval(timer);
+  show('btn-pause',false); show('btn-resume',false); show('btn-stop',false); show('running-dot',false); show('btn-start',true);
+  document.getElementById('timer-display').textContent = '00:00:00';
+  document.getElementById('timer-status').textContent = `Session ended. Total: ${Math.floor(S.totalSecs/60)} mins read all time!`;
+  toast(`📚 Session over! ${Math.floor(sessionSecs/60)} min this session.`);
+  save();
+}
+
+// ── CHAPTERS ──────────────────────────────────────────────────────────────────
+function saveChapter() {
+  const t = document.getElementById('chapter-title').value.trim();
+  const s = document.getElementById('chapter-summary').value.trim();
+  if (!t) { toast('⚠️ Please enter a chapter name!'); return; }
+  if (!s) { toast('⚠️ Please write a summary!'); return; }
+  const now = new Date();
+  S.chapters.push({ title:t, summary:s, minsRead:Math.floor(S.totalSecs/60),
+    date: now.toLocaleDateString()+' '+now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}) });
+  S.stickers.push('📝'); addOneSticker('📝', true);
+  document.getElementById('chapter-title').value = '';
+  document.getElementById('chapter-summary').value = '';
+  renderChapters(); updateStats(); save();
+  toast('📝 Chapter saved! Bonus sticker earned!');
+}
+
+function delChapter(idx) {
+  if (!confirm(`Delete "${S.chapters[idx].title}"?`)) return;
+  S.chapters.splice(idx,1); renderChapters(); updateStats(); save();
+  toast('Chapter deleted.');
+}
+
+// ── EXPORT DOCX ───────────────────────────────────────────────────────────────
+async function exportDocx() {
+  if (!window.docx) { toast('⚠️ docx library not loaded yet, please wait.'); return; }
+  const { Document, Packer, Paragraph, TextRun, AlignmentType, BorderStyle } = window.docx;
+  const title = S.bookTitle || 'My Reading Journal';
+  const dateStr = new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+  const ch = [];
+
+  // Cover title
+  ch.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing:{after:120},
+    children:[new TextRun({text: title, bold:true, size:48, font:'Georgia', color:'5c3d2e'})] }));
+  ch.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing:{after:60},
+    children:[new TextRun({text:'Reading Journal', size:28, font:'Georgia', color:'c4622d', italics:true})] }));
+  ch.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing:{after:480},
+    children:[new TextRun({text:`Exported on ${dateStr}`, size:20, font:'Arial', color:'9a7a60'})] }));
+
+  // Stats
+  ch.push(new Paragraph({ spacing:{before:240,after:120},
+    border:{bottom:{style:BorderStyle.SINGLE,size:4,color:'e8a838',space:1}},
+    children:[new TextRun({text:'Reading Stats', bold:true, size:28, font:'Georgia', color:'5c3d2e'})] }));
+  ch.push(new Paragraph({ spacing:{after:80},
+    children:[new TextRun({text:`Total Time Read: ${Math.floor(S.totalSecs/60)} minutes`, size:22, font:'Arial'})] }));
+  ch.push(new Paragraph({ spacing:{after:80},
+    children:[new TextRun({text:`Stickers Earned: ${S.stickers.join(' ')} (${S.stickers.length} total)`, size:22, font:'Arial'})] }));
+  ch.push(new Paragraph({ spacing:{after:360},
+    children:[new TextRun({text:`Chapters Summarized: ${S.chapters.length}`, size:22, font:'Arial'})] }));
+
+  // Chapters
+  if (S.chapters.length) {
+    ch.push(new Paragraph({ spacing:{before:240,after:200},
+      border:{bottom:{style:BorderStyle.SINGLE,size:4,color:'e8a838',space:1}},
+      children:[new TextRun({text:'Chapter Summaries', bold:true, size:28, font:'Georgia', color:'5c3d2e'})] }));
+    S.chapters.forEach(c => {
+      ch.push(new Paragraph({ spacing:{before:280,after:80},
+        children:[new TextRun({text:c.title, bold:true, size:24, font:'Georgia', color:'c4622d'})] }));
+      ch.push(new Paragraph({ spacing:{after:80},
+        children:[new TextRun({text:`${c.date}  ·  ${c.minsRead} minutes into reading`, size:18, font:'Arial', color:'9a7a60', italics:true})] }));
+      ch.push(new Paragraph({ spacing:{after:240},
+        children:[new TextRun({text:c.summary, size:22, font:'Arial', color:'2d1b0e'})] }));
+    });
+  } else {
+    ch.push(new Paragraph({ spacing:{after:200},
+      children:[new TextRun({text:'No chapter summaries recorded yet.', size:22, font:'Arial', color:'9a7a60', italics:true})] }));
+  }
+
+  ch.push(new Paragraph({ spacing:{before:480}, alignment:AlignmentType.CENTER,
+    children:[new TextRun({text:'📖 Generated by Bookworm Reading Tracker', size:18, font:'Arial', color:'c0a080', italics:true})] }));
+
+  const doc = new Document({ sections:[{ properties:{page:{size:{width:12240,height:15840},margin:{top:1440,right:1440,bottom:1440,left:1440}}}, children:ch }] });
+
+  try {
+    const blob = await Packer.toBlob(doc);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (S.bookTitle||'reading-journal').replace(/[^a-z0-9]/gi,'-').toLowerCase()+'-journal.docx';
+    a.click(); URL.revokeObjectURL(a.href);
+    toast('📄 Word document downloaded!');
+  } catch(e) { console.error(e); toast('⚠️ Export failed — check console.'); }
+}
+
+// ── RESET ─────────────────────────────────────────────────────────────────────
+function confirmReset() {
+  if (!confirm('Reset ALL data? This cannot be undone.')) return;
+  clearInterval(timer);
+  sessionSecs = 0;
+  S = { bookTitle:'', totalSecs:0, stickers:[], chapters:[], earned:0 };
+  localStorage.removeItem(KEY);
+  renderAll();
+  show('btn-start',true); show('btn-pause',false); show('btn-resume',false); show('btn-stop',false); show('running-dot',false);
+  document.getElementById('timer-display').textContent = '00:00:00';
+  document.getElementById('timer-status').textContent = 'Start the timer when you begin reading';
+  toast('🗑 All data cleared.');
+}
+
+// ── UTILS ─────────────────────────────────────────────────────────────────────
+function show(id, visible) { document.getElementById(id).classList.toggle('hidden', !visible); }
+function esc(t) { return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+let toastT;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+document.getElementById('book-title').addEventListener('input', function() { S.bookTitle = this.value; save(); });
+load();
+S.earned = Math.floor(S.totalSecs / STICKER_SECS); // recalculate on load
+renderAll();
+</script>
+</body>
+</html>
